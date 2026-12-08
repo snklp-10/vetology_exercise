@@ -58,12 +58,7 @@ OPENAI_API_KEY=your-key-here
 OPENAI_MODEL=gpt-4o-mini
 ```
 
-The service does not read `.env` by itself. Load it into the shell before you start it:
-
-```bash
-set -a; source .env; set +a
-npm run dev
-```
+The `dev`, `start`, `migrate` and `seed` scripts load `.env` if it exists. The service still starts without one.
 
 - Without a key, the stub runs.
 - Tests never call the real API.
