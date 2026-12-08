@@ -1,6 +1,5 @@
 # Case Summary Service
 
-> Note: the exercise brief is not in this repo.
 
 ## 1. What this project does
 
