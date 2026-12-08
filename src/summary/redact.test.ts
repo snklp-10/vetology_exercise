@@ -29,6 +29,11 @@ describe('buildModelInput', () => {
     const out = buildModelInput(c).findings;
     expect(out).toBe('Owner [REDACTED] and [REDACTED] agree. Lipid panel and Wein normal.');
   });
+  it('redacts owner details in species', () => {
+    const out = buildModelInput({ ...base, species: 'dog of Jane Smith 555-0111' }).species;
+    expect(out).not.toMatch(/jane|smith|555-0111/i);
+    expect(out).toContain('[REDACTED]');
+  });
   it('redacts other phone-like numbers', () => {
     const out = buildModelInput({ ...base, findings: 'Call +1 (415) 555-2671 now.' }).findings;
     expect(out).not.toContain('555-2671');

@@ -24,7 +24,7 @@ export function redactText(text: string, ownerName: string, ownerPhone: string):
 /** The only place a case is turned into model input. Owner fields are used for scrubbing, never copied. */
 export function buildModelInput(c: CaseRecord): ModelInput {
   return {
-    species: c.species,
+    species: redactText(c.species, c.ownerName, c.ownerPhone),
     patientName: redactText(c.patientName, c.ownerName, c.ownerPhone),
     findings: redactText(c.findings, c.ownerName, c.ownerPhone),
   };
