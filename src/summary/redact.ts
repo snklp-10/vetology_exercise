@@ -14,8 +14,8 @@ export function redactText(text: string, ownerName: string, ownerPhone: string):
   const name = ownerName.trim();
   if (name) {
     out = out.replace(new RegExp(esc(name), 'gi'), '[REDACTED]');
-    for (const part of name.split(/\s+/).filter((p) => p.length >= 3)) {
-      out = out.replace(new RegExp(`\\b${esc(part)}\\b`, 'gi'), '[REDACTED]');
+    for (const part of name.split(/\s+/).filter((p) => (p.match(/\p{L}/gu) ?? []).length >= 2)) {
+      out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(part)}(?![\\p{L}\\p{N}])`, 'giu'), '[REDACTED]');
     }
   }
   return out;

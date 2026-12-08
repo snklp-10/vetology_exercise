@@ -24,6 +24,11 @@ describe('buildModelInput', () => {
     expect(out).not.toMatch(/jane|smith|555-0111|5550111/i);
     expect(out).toContain('[REDACTED]');
   });
+  it('redacts short name parts as whole words, ignoring case', () => {
+    const c = { ...base, ownerName: 'Li Wei', findings: 'Owner li and WEI agree. Lipid panel and Wein normal.' };
+    const out = buildModelInput(c).findings;
+    expect(out).toBe('Owner [REDACTED] and [REDACTED] agree. Lipid panel and Wein normal.');
+  });
   it('redacts other phone-like numbers', () => {
     const out = buildModelInput({ ...base, findings: 'Call +1 (415) 555-2671 now.' }).findings;
     expect(out).not.toContain('555-2671');
