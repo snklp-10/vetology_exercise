@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchCases, type CaseList as CaseListData } from './api';
+import { errorMessage, fetchCases, type CaseList as CaseListData } from './api';
 import { CaseList } from './CaseList';
 import { SummaryButton } from './SummaryButton';
 
@@ -20,9 +20,9 @@ export function App() {
     setError(null);
     fetchCases(clinic, { status, page }, ctl.signal)
       .then((d) => { setData(d); setLoading(false); })
-      .catch((e: Error) => {
+      .catch((e: unknown) => {
         if (ctl.signal.aborted) return;
-        setError(e.message || 'Could not load cases');
+        setError(errorMessage(e));
         setLoading(false);
       });
     return () => ctl.abort();

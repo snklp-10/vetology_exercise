@@ -37,7 +37,7 @@ describe('case list', () => {
     fetchMock.mockImplementationOnce(() => json({ error: 'boom' }, 500));
     fetchMock.mockImplementation(() => json(list([item('1', 'Bella')])));
     render(<App />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong on our side/i);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('Bella')).toBeInTheDocument();
   });
@@ -98,9 +98,34 @@ describe('generate summary', () => {
     setup();
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: /generate summary/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('invalid reply');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/unusable answer/i);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(await screen.findByText('Ok now.')).toBeInTheDocument();
     expect(screen.queryByText(/follow-up recommended/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('fixed error messages', () => {
+  it.each([
+    [400, /request was not valid/i],
+    [404, /case was not found/i],
+    [429, /too many requests/i],
+    [500, /went wrong on our side/i],
+    [502, /unusable answer/i],
+  ])('summary %i shows the fixed message, not server text', async (status, text) => {
+    fetchMock.mockImplementation((_u: string, init?: RequestInit) =>
+      init?.method === 'POST' ? json({ error: 'SECRET server text', stack: 'at x' }, status) : json(list([item('c1', 'Bella')])));
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /generate summary/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent(/secret|stack/i);
+  });
+  it('network error shows a fixed message, not the exception text', async () => {
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch SECRET-host')));
+    render(<App />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/could not reach the server/i);
+    expect(alert).not.toHaveTextContent(/secret|failed to fetch/i);
   });
 });

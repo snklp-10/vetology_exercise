@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { generateSummary, type Summary } from './api';
+import { errorMessage, generateSummary, type Summary } from './api';
 
 type State =
   | { kind: 'idle' }
@@ -15,7 +15,7 @@ export function SummaryButton({ clinicId, caseId }: { clinicId: string; caseId: 
     try {
       setState({ kind: 'done', summary: await generateSummary(clinicId, caseId) });
     } catch (e) {
-      setState({ kind: 'error', message: (e as Error).message || 'Could not generate summary' });
+      setState({ kind: 'error', message: errorMessage(e) });
     }
   }
 
