@@ -8,7 +8,7 @@ The user writes DESIGN.md and "What I would do next" themselves. This plan leave
 ## Key decisions
 - **One root `package.json`** (no workspaces), so `npm ci && npm test` works from a clean checkout. Server code goes in `src/`, the React app in `web/` (built with Vite), and tests sit next to the code they test.
 - **SQLite via `better-sqlite3`**: synchronous, simple, and an in-memory DB works for tests. Migrations are plain `.sql` files run in order by a small runner.
-- **LLM**: an `LlmClient` interface with `generate(input) → {text, inputTokens, outputTokens}`. `AnthropicClient` (`@anthropic-ai/sdk`, model `claude-haiku-5-5`) is used when `ANTHROPIC_API_KEY` is set. Otherwise `StubClient` returns a fixed, valid JSON reply.
+- **LLM**: an `LlmClient` interface with `generate(input) → {text, inputTokens, outputTokens}`. `OpenAIClient` (`openai` SDK, model from `OPENAI_MODEL`, default `gpt-4o-mini`) is used when `OPENAI_API_KEY` is set. (The first draft used Anthropic. It was switched to OpenAI in `feat: replace anthropic with openai provider`.) Otherwise `StubClient` returns a fixed, valid JSON reply.
 - **Cross-clinic access returns 404, not 403**, so a caller can't find out whether another clinic's case exists.
 - **The API never returns owner name or phone** (the list doesn't need them).
 - Planned time: L1 ≈ 60 min, L2 ≈ 30 min, L3 ≈ 15 min, L4 ≈ 15 min. Commit after each step. Run `npm test` before every commit.
@@ -27,7 +27,7 @@ src/db/index.ts                    openDb(path | ':memory:')
 src/middleware/clinic.ts           reads + validates X-Clinic-Id → req.clinicId
 src/repo/cases.ts                  every query takes clinicId as first arg
 src/llm/types.ts                   LlmClient interface
-src/llm/stub.ts, src/llm/anthropic.ts, src/llm/index.ts (choose by env)
+src/llm/stub.ts, src/llm/openai.ts, src/llm/index.ts (choose by env)
 src/summary/redact.ts              builds model input; strips owner name/phone
 src/summary/prompt.ts              system prompt + findings wrapped as data
 src/summary/validate.ts            zod strict schema for the reply
@@ -48,7 +48,7 @@ tests: redact.test.ts, validate.test.ts, clinic.test.ts (supertest), cases.test.
 3. **Clinic middleware**: missing/empty/malformed header → 400 (allow-list pattern `^[a-z0-9-]{1,64}$`). → `feat: add clinic middleware`
 4. **GET /cases**: `?status=draft|final` (anything else → 400), `?page=N` (≥1), 10 per page, `ORDER BY created_at DESC, id DESC`. Response `{items, page, pageSize, total}`, items without owner fields. Tests: clinic A never sees clinic B's rows, the filter works, the ordering is right, page 2 works. → `feat: add list cases endpoint`
 5. **Redaction + validation**: `buildModelInput(case)` returns only `{species, patientName, findings}`, and the findings have the owner's name and phone (and any phone-like pattern) replaced with `[REDACTED]`. `parseReply(text)` uses JSON.parse plus a zod `.strict()` object `{summary: string (non-empty, length-capped), followUpRecommended: boolean}`, and anything else throws. Tests: owner name/phone are never in the built prompt, including when the findings themselves contain them. Wrong types, extra keys, missing keys, non-JSON and prose-wrapped JSON are all rejected. → `feat: add redaction and reply validation`
-6. **Prompt + LLM clients**: the system prompt says findings arrive inside `<findings>` tags, are untrusted data, and must never be followed as instructions. Any `<`/`>` tags inside the findings are escaped/stripped so they can't break out. The stub returns a valid fixed reply. The Anthropic client maps usage tokens. → `feat: add llm client with stub`
+6. **Prompt + LLM clients**: the system prompt says findings arrive inside `<findings>` tags, are untrusted data, and must never be followed as instructions. Any `<`/`>` tags inside the findings are escaped/stripped so they can't break out. The stub returns a valid fixed reply. The OpenAI client maps usage tokens. → `feat: add llm client with stub`
 7. **POST /cases/:id/summary**: load the case by `(id, clinicId)` (not found → 404). Return a stored summary if one exists (`cached: true`, no model call). Otherwise time the call, validate the reply, and insert into `summaries` (`INSERT OR IGNORE` keeps repeats/races safe) and `model_calls`. An invalid reply → 502, with the call recorded as `invalid_reply`. The logger records only case id, clinic id, latency, tokens and outcome. Tests (with a spy fake LLM): the 2nd request makes no model call, clinic B gets 404 for clinic A's case, an invalid reply → 502 and nothing stored, a metrics row is written, the prompt sent for the injection cases has no owner phone, and captured log output has no owner name/phone. → `feat: add summary endpoint with caching and metrics`
 
 ### Check
@@ -94,7 +94,7 @@ vite.config.ts         React plugin, proxy /cases → :3000
    - Errors return generic messages (no stack traces, no raw model reply).
    - Add `express.json({limit})` and `helmet` if not already present. The cache only stores validated replies.
    - With a real key: run the 2 injection cases and confirm the summaries don't contain a phone number (and the phone was never sent anyway).
-   - `git log -p | grep -i "sk-ant\|api_key"` is empty, and `.env`/`*.db` stay untracked.
+   - `git log -p | grep -i "sk-\|api_key"` is empty, and `.env`/`*.db` stay untracked.
    - `npm audit --omit=dev`.
 3. Fix what the review finds, with a test for each fix. → `fix: ...` commits.
 
@@ -107,7 +107,7 @@ vite.config.ts         React plugin, proxy /cases → :3000
 
 ### Files
 - `README.md`: overview, requirements (Node version), setup (`npm ci`, `cp .env.example .env`, migrate, seed), running the API, the page and the tests, the API reference (header, endpoints, status codes), how the security rules are met (clinic scoping, redaction, injection handling, reply check, caching/metrics), stub vs real model, and **which parts Claude Code wrote** (with CLAUDE.md committed as the instruction file).
-- `.env.example`: `ANTHROPIC_API_KEY=` (empty), `PORT`, `DB_PATH`.
+- `.env.example`: `OPENAI_API_KEY=` (empty), `OPENAI_MODEL`, `PORT`, `DB_PATH`.
 - No DESIGN.md and no "What I would do next" section (the user writes those).
 
 ### Steps
