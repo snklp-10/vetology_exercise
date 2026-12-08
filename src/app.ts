@@ -1,9 +1,14 @@
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import { clinicMiddleware } from './middleware/clinic.js';
 import type { LlmClient } from './llm/types.js';
 import { summarise } from './summary/service.js';
+import { log } from './logger.js';
 import { listCases, type Status } from './repo/cases.js';
+
+const ERROR_TEXT: Record<number, string> = {
+  400: 'Bad request', 404: 'Not found', 413: 'Request too large', 415: 'Unsupported media type', 500: 'Internal server error',
+};
 
 export function createApp(db: Database.Database, llm: LlmClient) {
   const app = express();
@@ -33,6 +38,14 @@ export function createApp(db: Database.Database, llm: LlmClient) {
     if (r.kind === 'invalid_reply') { res.status(502).json({ error: 'Model returned an invalid reply' }); return; }
     if (r.kind === 'error') { res.status(r.code === 'rate_limited' || r.code === 'quota_exceeded' ? 503 : 502).json({ error: r.message, code: r.code }); return; }
     res.json({ ...r.summary, cached: r.cached });
+  });
+
+  // Final error handler: fixed messages only, no stack, no error text, nothing about the request.
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const raw = (err as { status?: unknown } | null)?.status;
+    const status = typeof raw === 'number' && raw >= 400 && raw < 500 ? raw : 500;
+    log('request_error', { outcome: `error_${status}` });
+    res.status(status).json({ error: ERROR_TEXT[status] ?? (status < 500 ? 'Bad request' : 'Internal server error') });
   });
 
   return app;
