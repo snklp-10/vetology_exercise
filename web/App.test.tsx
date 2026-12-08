@@ -63,3 +63,44 @@ describe('case list', () => {
     await waitFor(() => expect(fetchMock.mock.calls.at(-1)![0]).toBe('/cases?page=1&status=draft'));
   });
 });
+
+describe('generate summary', () => {
+  const setup = () => {
+    const calls: unknown[][] = [];
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      if (init?.method === 'POST') return summaryResponses.shift()!();
+      return json(list([item('c1', 'Bella')]));
+    });
+    return calls;
+  };
+  let summaryResponses: (() => Promise<Response>)[];
+  beforeEach(() => { summaryResponses = []; });
+
+  it('shows loading, then the summary and follow-up badge', async () => {
+    let release!: () => void;
+    summaryResponses.push(() => new Promise((r) => { release = () => r(new Response(JSON.stringify({ summary: 'All fine.', followUpRecommended: true, cached: false }))); }));
+    const calls = setup();
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /generate summary/i }));
+    expect(screen.getByText(/generating/i)).toBeInTheDocument();
+    release();
+    expect(await screen.findByText('All fine.')).toBeInTheDocument();
+    expect(screen.getByText(/follow-up recommended/i)).toBeInTheDocument();
+    const post = calls.find((c) => (c[1] as RequestInit)?.method === 'POST')!;
+    expect(post[0]).toBe('/cases/c1/summary');
+    expect(headerOf(post)).toBe('clinic-a');
+  });
+
+  it('shows an error on 502 and retries', async () => {
+    summaryResponses.push(() => json({ error: 'Model returned an invalid reply' }, 502));
+    summaryResponses.push(() => json({ summary: 'Ok now.', followUpRecommended: false, cached: false }));
+    setup();
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /generate summary/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('invalid reply');
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('Ok now.')).toBeInTheDocument();
+    expect(screen.queryByText(/follow-up recommended/i)).not.toBeInTheDocument();
+  });
+});

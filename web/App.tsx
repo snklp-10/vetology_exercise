@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchCases, type CaseList as CaseListData } from './api';
 import { CaseList } from './CaseList';
+import { SummaryButton } from './SummaryButton';
 
 const CLINICS = ['clinic-a', 'clinic-b']; // stand-in for login
 
@@ -56,7 +57,7 @@ export function App() {
         </p>
       )}
       {!loading && !error && data && data.items.length === 0 && <p>No cases found.</p>}
-      {!error && data && data.items.length > 0 && <CaseList items={data.items} />}
+      {!error && data && data.items.length > 0 && <CaseList items={data.items} renderAction={(c) => <SummaryButton key={`${clinic}:${c.id}`} clinicId={clinic} caseId={c.id} />} />}
 
       <nav style={{ marginTop: '1rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
         <button disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>Previous</button>
