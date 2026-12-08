@@ -19,20 +19,27 @@ export function SummaryButton({ clinicId, caseId }: { clinicId: string; caseId: 
     }
   }
 
-  if (state.kind === 'loading') return <span role="status">Generating…</span>;
+  if (state.kind === 'loading') return <span role="status" className="muted">Generating…</span>;
   if (state.kind === 'done') {
     return (
-      <div>
-        <p style={{ margin: 0 }}>{state.summary.summary}</p>
-        {state.summary.followUpRecommended && <strong>Follow-up recommended</strong>}
-        {state.summary.cached && <small> (cached)</small>}
+      <div className="summary-panel">
+        <p>{state.summary.summary}</p>
+        <div className="summary-meta">
+          {state.summary.followUpRecommended && <span className="badge badge-followup">Follow-up recommended</span>}
+          {state.summary.cached && <small className="muted">(cached)</small>}
+        </div>
       </div>
     );
   }
   return (
     <div>
-      {state.kind === 'error' && <p role="alert" style={{ margin: 0 }}>{state.message}</p>}
-      <button onClick={run}>{state.kind === 'error' ? 'Retry' : 'Generate summary'}</button>
+      {state.kind === 'error' && (
+        <div role="alert" className="error-panel">
+          <span className="error-icon" aria-hidden="true">!</span>
+          <span className="error-text">{state.message}</span>
+        </div>
+      )}
+      <button className="btn btn-primary" onClick={run}>{state.kind === 'error' ? 'Retry' : 'Generate summary'}</button>
     </div>
   );
 }

@@ -7,22 +7,19 @@ interface Props {
 
 export function CaseList({ items, renderAction }: Props) {
   return (
-    <table>
-      <thead>
-        <tr><th>Patient</th><th>Species</th><th>Status</th><th>Date</th><th>Findings</th><th>Summary</th></tr>
-      </thead>
-      <tbody>
-        {items.map((c) => (
-          <tr key={c.id}>
-            <td>{c.patientName}</td>
-            <td>{c.species}</td>
-            <td>{c.status}</td>
-            <td>{c.createdAt.slice(0, 10)}</td>
-            <td>{c.findings}</td>
-            <td>{renderAction?.(c)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className="cases">
+      {items.map((c) => (
+        <li key={c.id} className="card">
+          <div className="card-head">
+            <strong className="patient">{c.patientName}</strong>
+            <span className="species">{c.species}</span>
+            <span className={`badge badge-${c.status}`}>{c.status}</span>
+            <time className="date" dateTime={c.createdAt}>{c.createdAt.slice(0, 10)}</time>
+          </div>
+          <p className="findings">{c.findings}</p>
+          <div className="card-summary">{renderAction?.(c)}</div>
+        </li>
+      ))}
+    </ul>
   );
 }
