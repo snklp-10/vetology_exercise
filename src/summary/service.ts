@@ -12,6 +12,14 @@ export type SummaryResult =
   | { kind: 'error'; code: string; message: string }
   | { kind: 'ok'; cached: boolean; summary: Reply };
 
+/** True if the reply contains the full owner name (any case) or the owner phone number (digits only). */
+function leaksOwner(text: string, ownerName: string, ownerPhone: string): boolean {
+  const name = ownerName.trim().toLowerCase();
+  if (name && text.toLowerCase().includes(name)) return true;
+  const phone = ownerPhone.replace(/\D/g, '');
+  return phone !== '' && text.replace(/\D/g, '').includes(phone);
+}
+
 export async function summarise(db: Database.Database, llm: LlmClient, clinicId: string, caseId: string): Promise<SummaryResult> {
   const c = getCase(db, clinicId, caseId);
   if (!c) return { kind: 'not_found' };
@@ -48,6 +56,10 @@ export async function summarise(db: Database.Database, llm: LlmClient, clinicId:
   try {
     reply = parseReply(out.text);
   } catch {
+    record('invalid_reply', latency, out.inputTokens, out.outputTokens);
+    return { kind: 'invalid_reply' };
+  }
+  if (leaksOwner(reply.summary, c.ownerName, c.ownerPhone)) {
     record('invalid_reply', latency, out.inputTokens, out.outputTokens);
     return { kind: 'invalid_reply' };
   }

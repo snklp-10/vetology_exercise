@@ -60,6 +60,15 @@ describe('POST /cases/:id/summary', () => {
       expect(db.prepare('SELECT outcome FROM model_calls').get()).toEqual({ outcome: 'invalid_reply' });
     },
   );
+  it.each(['Owner JANE smith agrees.', 'Call 5550110 now.', 'Call (555) 011-0 now.'])(
+    'reply leaking owner name or phone (%s) -> 502, nothing stored', async (leak) => {
+      reply = JSON.stringify({ summary: leak, followUpRecommended: false });
+      const r = await post('clinic-a', 'clinic-a-case-1');
+      expect(r.status).toBe(502);
+      expect(JSON.stringify(r.body)).not.toMatch(/jane|555/i);
+      expect(db.prepare('SELECT COUNT(*) n FROM summaries').get()).toEqual({ n: 0 });
+    },
+  );
   it('model error -> 502 and recorded', async () => {
     const failing: LlmClient = { provider: 'fake', generate: async () => { throw new Error('boom secret'); } };
     const r = await request(createApp(db, failing)).post('/cases/clinic-a-case-1/summary').set('X-Clinic-Id', 'clinic-a');
