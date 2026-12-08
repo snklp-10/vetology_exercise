@@ -6,6 +6,7 @@ import { summarise } from './summary/service.js';
 import { log } from './logger.js';
 import { listCases, type Status } from './repo/cases.js';
 
+const ID_RE = /^[a-z0-9-]{1,64}$/;
 const ERROR_TEXT: Record<number, string> = {
   400: 'Bad request', 404: 'Not found', 413: 'Request too large', 415: 'Unsupported media type', 500: 'Internal server error',
 };
@@ -33,6 +34,7 @@ export function createApp(db: Database.Database, llm: LlmClient) {
   });
 
   app.post('/cases/:id/summary', async (req, res) => {
+    if (!ID_RE.test(req.params.id)) { res.status(400).json({ error: 'Invalid case id' }); return; }
     const r = await summarise(db, llm, req.clinicId!, req.params.id);
     if (r.kind === 'not_found') { res.status(404).json({ error: 'Case not found' }); return; }
     if (r.kind === 'invalid_reply') { res.status(502).json({ error: 'Model returned an invalid reply' }); return; }

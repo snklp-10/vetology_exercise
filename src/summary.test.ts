@@ -82,6 +82,16 @@ describe('POST /cases/:id/summary', () => {
     expect(r.status).toBe(503);
     expect(r.body).toEqual({ error: 'The model provider is rate limiting requests, try again later', code: 'rate_limited' });
   });
+  it('every seed id matches the id pattern', () => {
+    const ids = db.prepare('SELECT id FROM cases').all() as { id: string }[];
+    expect(ids).toHaveLength(20);
+    expect(ids.every((r) => /^[a-z0-9-]{1,64}$/.test(r.id))).toBe(true);
+  });
+  it.each(['Clinic-A-case-1', 'a_b', 'a.b', 'a%20b', 'x'.repeat(65)])('bad case id %s -> 400, no model call', async (id) => {
+    const r = await post('clinic-a', id);
+    expect(r.status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
   it('requires the clinic header', async () => {
     expect((await request(app).post('/cases/clinic-a-case-1/summary')).status).toBe(400);
   });
