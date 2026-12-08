@@ -23,8 +23,8 @@ export function createApp(db: Database.Database, llm: LlmClient) {
     }
     let pageNum = 1;
     if (page !== undefined) {
-      if (typeof page !== 'string' || !/^\d+$/.test(page) || Number(page) < 1) {
-        res.status(400).json({ error: 'page must be an integer >= 1' });
+      if (typeof page !== 'string' || !/^\d+$/.test(page) || !Number.isSafeInteger(Number(page)) || Number(page) < 1 || Number(page) > 10000) {
+        res.status(400).json({ error: 'page must be an integer from 1 to 10000' });
         return;
       }
       pageNum = Number(page);

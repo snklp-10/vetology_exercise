@@ -59,6 +59,14 @@ describe('list filters and paging', () => {
       expect((await request(app).get(`/cases?${q}`).set('X-Clinic-Id', 'clinic-a')).status).toBe(400);
     }
   });
+  it('page must be a safe integer from 1 to 10000', async () => {
+    for (const q of ['page=10001', 'page=99999999999999999999', 'page=9007199254740993']) {
+      expect((await request(app).get(`/cases?${q}`).set('X-Clinic-Id', 'clinic-a')).status).toBe(400);
+    }
+    for (const q of ['page=1', 'page=10000']) {
+      expect((await request(app).get(`/cases?${q}`).set('X-Clinic-Id', 'clinic-a')).status).toBe(200);
+    }
+  });
   it('orders newest first and pages by 10', async () => {
     const p1 = await request(app).get('/cases').set('X-Clinic-Id', 'clinic-a');
     const dates = p1.body.items.map((i: { createdAt: string }) => i.createdAt);
