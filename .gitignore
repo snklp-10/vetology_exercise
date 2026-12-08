@@ -1,5 +1,8 @@
 node_modules/
-.env
+.env*
+!.env.example
 *.db
+*.db-*
 dist/
-docs/exercise.pdfdist-web/
+dist-web/
+docs/exercise.pdf
