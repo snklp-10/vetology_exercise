@@ -31,7 +31,7 @@ export function createApp(db: Database.Database, llm: LlmClient) {
     const r = await summarise(db, llm, req.clinicId!, req.params.id);
     if (r.kind === 'not_found') { res.status(404).json({ error: 'Case not found' }); return; }
     if (r.kind === 'invalid_reply') { res.status(502).json({ error: 'Model returned an invalid reply' }); return; }
-    if (r.kind === 'error') { res.status(502).json({ error: 'Summary generation failed' }); return; }
+    if (r.kind === 'error') { res.status(r.code === 'rate_limited' || r.code === 'quota_exceeded' ? 503 : 502).json({ error: r.message, code: r.code }); return; }
     res.json({ ...r.summary, cached: r.cached });
   });
 

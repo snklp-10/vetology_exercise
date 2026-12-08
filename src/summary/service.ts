@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { LlmClient } from '../llm/types.js';
+import { LlmError, type LlmClient } from '../llm/types.js';
 import { getCase } from '../repo/cases.js';
 import { log } from '../logger.js';
 import { buildModelInput } from './redact.js';
@@ -9,7 +9,7 @@ import { parseReply, type Reply } from './validate.js';
 export type SummaryResult =
   | { kind: 'not_found' }
   | { kind: 'invalid_reply' }
-  | { kind: 'error' }
+  | { kind: 'error'; code: string; message: string }
   | { kind: 'ok'; cached: boolean; summary: Reply };
 
 export async function summarise(db: Database.Database, llm: LlmClient, clinicId: string, caseId: string): Promise<SummaryResult> {
@@ -36,9 +36,11 @@ export async function summarise(db: Database.Database, llm: LlmClient, clinicId:
   let out;
   try {
     out = await llm.generate(buildPrompt(buildModelInput(c)));
-  } catch {
+  } catch (e) {
     record('error', Date.now() - start);
-    return { kind: 'error' };
+    // Only LlmError messages are safe to surface; anything else gets a generic message.
+    if (e instanceof LlmError) return { kind: 'error', code: e.code, message: e.message };
+    return { kind: 'error', code: 'unavailable', message: 'Summary generation failed' };
   }
   const latency = Date.now() - start;
 

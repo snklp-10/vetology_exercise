@@ -5,7 +5,7 @@ import { migrate } from './db/migrate.js';
 import { seed } from './db/seed.js';
 import { createApp } from './app.js';
 import { setLogSink } from './logger.js';
-import type { LlmClient, LlmInput } from './llm/types.js';
+import { LlmError, type LlmClient, type LlmInput } from './llm/types.js';
 
 const GOOD = JSON.stringify({ summary: 'Looks fine.', followUpRecommended: false });
 let db: ReturnType<typeof openDb>;
@@ -66,6 +66,12 @@ describe('POST /cases/:id/summary', () => {
     expect(r.status).toBe(502);
     expect(JSON.stringify(r.body)).not.toContain('boom');
     expect(db.prepare('SELECT outcome FROM model_calls').get()).toEqual({ outcome: 'error' });
+  });
+  it('provider rate limit -> clear 503 message, no leaked detail', async () => {
+    const limited: LlmClient = { provider: 'fake', generate: async () => { throw new LlmError('rate_limited', 'The model provider is rate limiting requests, try again later'); } };
+    const r = await request(createApp(db, limited)).post('/cases/clinic-a-case-1/summary').set('X-Clinic-Id', 'clinic-a');
+    expect(r.status).toBe(503);
+    expect(r.body).toEqual({ error: 'The model provider is rate limiting requests, try again later', code: 'rate_limited' });
   });
   it('requires the clinic header', async () => {
     expect((await request(app).post('/cases/clinic-a-case-1/summary')).status).toBe(400);
