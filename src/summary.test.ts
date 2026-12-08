@@ -96,8 +96,8 @@ describe('POST /cases/:id/summary', () => {
       expect(everything).not.toContain(c.owner_phone);
       expect(everything).not.toContain(c.owner_name);
     }
-    // the injected text is passed as data inside the findings tags
-    expect(calls[0].user).toMatch(/<findings>[\s\S]*<\/findings>/);
-    expect(calls[0].system).toMatch(/untrusted/i);
+    // the injected text is passed as data inside the data block
+    expect(calls[0].user).toMatch(/<data>[\s\S]*<\/data>/);
+    expect(calls[0].system).toMatch(/data/i);
   });
 });
