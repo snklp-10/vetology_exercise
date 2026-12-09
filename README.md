@@ -85,7 +85,6 @@ The developer wrote `CLAUDE.md`, reviewed every diff, and chose which fixes to m
 
 ## What I would do next
 - **Authentication** The caller chooses the Clinic Id, instead it can be done from a signed token or a session.
-- Add the clinic filter at the db level
 - Add a retry with a limit for an invalid reply or a short API error. Today an invalid reply gives a 502
 - Add a way to refresh a stored summary when the findings change.
 - Improve the page: paging with page numbers, a search box, and better handling of long findings text.
